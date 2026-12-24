@@ -10,7 +10,7 @@ FROM  ubuntu:26.04
 LABEL maintainer="eXo Platform <docker@exoplatform.com>"
 
 ENV TINI_VERSION=v0.19.0
-ENV TINI_GPG_KEY=595E85A6B1B4779EA4DAAEC70B588DFF0527A9B7
+ENV TINI_GPG_FINGERPRINT=595E85A6B1B4779EA4DAAEC70B588DFF0527A9B7
 ENV GOSU_VERSION=1.19-go1.27.5
 # SHA-256 of the questdb/gosu release binaries: the fork publishes no signature
 ENV GOSU_SHA256_AMD64=257596f563a3c6f83fc108f274c6634f68287248c42a2c086c79d7dda5c2acca
@@ -55,10 +55,7 @@ RUN mkdir ~/.gnupg && chmod 700 ~/.gnupg && echo "disable-ipv6" >> ~/.gnupg/dirm
 
 # Installing Tini
 RUN set -ex \
-    && ( \
-        gpg2 --keyserver hkp://pool.sks-keyservers.net --recv-keys ${TINI_GPG_KEY} \
-        || gpg2 --keyserver keyserver.ubuntu.com          --recv-keys ${TINI_GPG_KEY} \
-    )
+    && gpg2 --keyserver keyserver.ubuntu.com --recv-keys ${TINI_GPG_FINGERPRINT}
 
 RUN set -ex \
     && wget -nv -O /usr/local/bin/tini https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini-$(dpkg --print-architecture) \

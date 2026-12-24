@@ -9,10 +9,10 @@
 FROM  ubuntu:22.04
 LABEL maintainer="eXo Platform <docker@exoplatform.com>"
 
-ENV TINI_VERSION v0.19.0
-ENV TINI_GPG_KEY 595E85A6B1B4779EA4DAAEC70B588DFF0527A9B7
-ENV GOSU_VERSION 1.19
-ENV GOSU_GPG_KEY B42F6819007F00F88E364FD4036A9C25BF357DD4
+ENV TINI_VERSION=v0.19.0
+ENV TINI_GPG_FINGERPRINT=595E85A6B1B4779EA4DAAEC70B588DFF0527A9B7
+ENV GOSU_VERSION=1.19
+ENV GOSU_GPG_FINGERPRINT=B42F6819007F00F88E364FD4036A9C25BF357DD4
 
 ENV TERM=xterm \
     DEBIAN_FRONTEND=noninteractive
@@ -23,7 +23,7 @@ WORKDIR /tmp
 # --force-confold: do not modify the current configuration file, the new version is installed with a .dpkg-dist suffix. With this option alone, even configuration
 #   files that you have not modified are left untouched. You need to combine it with
 # --force-confdef to let dpkg overwrite configuration files that you have not modified.
-ENV _APT_OPTIONS -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"
+ENV _APT_OPTIONS="-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 RUN apt-get -qq update \
   && apt-get -qq -y install ${_APT_OPTIONS} lsb-release \
   && echo "deb http://archive.ubuntu.com/ubuntu $(lsb_release -cs) main restricted universe multiverse" > /etc/apt/sources.list \
@@ -57,10 +57,7 @@ RUN mkdir ~/.gnupg && chmod 700 ~/.gnupg && echo "disable-ipv6" >> ~/.gnupg/dirm
 
 # Installing Tini
 RUN set -ex \
-    && ( \
-        gpg2 --keyserver hkp://pool.sks-keyservers.net --recv-keys ${TINI_GPG_KEY} \
-        || gpg2 --keyserver keyserver.ubuntu.com          --recv-keys ${TINI_GPG_KEY} \
-    )
+    && gpg2 --keyserver keyserver.ubuntu.com --recv-keys ${TINI_GPG_FINGERPRINT}
 
 RUN set -ex \
     && wget -nv -O /usr/local/bin/tini https://github.com/krallin/tini/releases/download/${TINI_VERSION}/tini \
@@ -70,10 +67,7 @@ RUN set -ex \
 
 # Installing Gosu
 RUN set -ex \
-    && ( \
-        gpg2 --keyserver hkp://pool.sks-keyservers.net --recv-keys ${GOSU_GPG_KEY} \
-        || gpg2 --keyserver keyserver.ubuntu.com          --recv-keys ${GOSU_GPG_KEY} \
-    )
+    && gpg2 --keyserver keyserver.ubuntu.com --recv-keys ${GOSU_GPG_FINGERPRINT}
 
 RUN set -ex \
     && curl -sS -o /usr/local/bin/gosu -L "https://github.com/tianon/gosu/releases/download/$GOSU_VERSION/gosu-$(dpkg --print-architecture)" \
@@ -90,7 +84,7 @@ RUN chown root:root /usr/local/bin/wait-for-it.sh \
     && ln -s /usr/local/bin/wait-for-it.sh /usr/local/bin/wait-for
 
 # Create needed directories
-ENV DOWNLOAD_DIR /srv/downloads
+ENV DOWNLOAD_DIR=/srv/downloads
 RUN mkdir -p "${DOWNLOAD_DIR}" && chmod -R 777 "${DOWNLOAD_DIR}"
 
 # Add some aliases
