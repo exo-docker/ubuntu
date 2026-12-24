@@ -11,8 +11,10 @@ LABEL maintainer="eXo Platform <docker@exoplatform.com>"
 
 ENV TINI_VERSION=v0.19.0
 ENV TINI_GPG_KEY=595E85A6B1B4779EA4DAAEC70B588DFF0527A9B7
-ENV GOSU_VERSION=1.19-go1.27.4
-ENV GOSU_GPG_KEY=B42F6819007F00F88E364FD4036A9C25BF357DD4
+ENV GOSU_VERSION=1.19-go1.27.5
+# SHA-256 of the questdb/gosu release binaries: the fork publishes no signature
+ENV GOSU_SHA256_AMD64=257596f563a3c6f83fc108f274c6634f68287248c42a2c086c79d7dda5c2acca
+ENV GOSU_SHA256_ARM64=a2e1ab57af8879356040207df3e03125d60fa9af885d236d67cf27bb0e9810ef
 
 ENV TERM=xterm \
     DEBIAN_FRONTEND=noninteractive
@@ -64,16 +66,19 @@ RUN set -ex \
     && gpg --verify /usr/local/bin/tini.asc \
     && chmod +x /usr/local/bin/tini
 
-# Installing Gosu
+# Installing Gosu, its checksum verified against the pinned value of its architecture
 RUN set -ex \
-    && ( \
-        gpg2 --keyserver hkp://pool.sks-keyservers.net --recv-keys ${GOSU_GPG_KEY} \
-        || gpg2 --keyserver keyserver.ubuntu.com          --recv-keys ${GOSU_GPG_KEY} \
-    )
-
-RUN set -ex \
-    && curl -sS -o /usr/local/bin/gosu -L "https://github.com/questdb/gosu/releases/download/$GOSU_VERSION/gosu-$(dpkg --print-architecture)" \
-    && chmod +x /usr/local/bin/gosu
+    && GOSU_ARCH=$(dpkg --print-architecture) \
+    && case "${GOSU_ARCH}" in \
+         amd64) GOSU_SHA256="${GOSU_SHA256_AMD64}" ;; \
+         arm64) GOSU_SHA256="${GOSU_SHA256_ARM64}" ;; \
+         *) echo "Unsupported architecture: ${GOSU_ARCH}"; exit 1 ;; \
+       esac \
+    && curl -fsS -o /usr/local/bin/gosu -L "https://github.com/questdb/gosu/releases/download/${GOSU_VERSION}/gosu-${GOSU_ARCH}" \
+    && echo "${GOSU_SHA256}  /usr/local/bin/gosu" | sha256sum -c - \
+    && chmod +x /usr/local/bin/gosu \
+    && gosu --version \
+    && gosu nobody true
 
 # Installing wait-for-it.sh utility
 COPY bin/wait-for-it.sh /usr/local/bin/
