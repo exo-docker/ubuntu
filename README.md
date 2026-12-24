@@ -99,4 +99,3 @@ The [Update gosu](./.github/workflows/update-gosu.yml) workflow runs every day, 
 ## Multi-platform builds
 
 For Ubuntu 26.04 and Rolling editions, images are built for both `linux/amd64` and `linux/arm64` architectures.
-```
