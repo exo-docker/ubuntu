@@ -2,7 +2,7 @@
 #
 #   - Ubuntu 20.04
 #
-# Build:    docker build -t exoplatform/ubuntu .
+# Build:    docker build -t exoplatform/ubuntu -f 20.04/Dockerfile .   (from the repository root)
 #
 # Run:      docker run -ti exoplatform/ubuntu
 
@@ -83,7 +83,7 @@ RUN set -ex \
     && chmod +x /usr/local/bin/gosu
 
 # Installing wait-for-it.sh utility
-COPY bin/wait-for-it.sh /usr/local/bin/
+COPY common/wait-for-it.sh /usr/local/bin/
 RUN chown root:root /usr/local/bin/wait-for-it.sh \
     && chmod +x /usr/local/bin/wait-for-it.sh \
     && ln -s /usr/local/bin/wait-for-it.sh /usr/local/bin/wait-for.sh \
@@ -98,7 +98,7 @@ RUN echo "alias ll='ls -al --color'" > /etc/profile.d/aliases.sh \
     echo "alias rm='rm -i'" >> /etc/profile.d/aliases.sh
 
 # Configure htop for root user
-COPY conf/htoprc.conf /root/.config/htop/htoprc
+COPY common/htoprc.conf /root/.config/htop/htoprc
 RUN chown root:root /root/.config/htop/htoprc
 
 ENTRYPOINT ["/usr/local/bin/tini", "--"]

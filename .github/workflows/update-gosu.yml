@@ -1,0 +1,86 @@
+name: Update gosu
+on:
+  schedule:
+    - cron: '0 6 * * *' # Every day at 6 AM UTC
+  workflow_dispatch:
+
+concurrency:
+  group: update-gosu
+
+jobs:
+  update-gosu:
+    name: "Open a PR for a new gosu release"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # push the update branch
+      pull-requests: write # open the PR
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Update Dockerfiles
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/update-gosu.sh
+
+      - name: Look for an existing PR
+        id: existing
+        if: steps.update.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: chore/gosu-${{ steps.update.outputs.version }}
+        run: |
+          # A closed PR counts too: a rejected version is not proposed again
+          # Filtered on the owner: a fork PR with the same branch name must not block the update
+          count=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=all&head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}" --jq length)
+          if [[ "${count}" != "0" ]]; then
+            echo "::notice::A PR already exists or existed for ${BRANCH}, nothing to do"
+          fi
+          echo "count=${count}" >> "${GITHUB_OUTPUT}"
+
+      # PRs opened with GITHUB_TOKEN trigger no workflow, so the images are built here.
+      # The Dockerfiles check the checksum and run gosu.
+      - name: Build updated images (amd64)
+        if: steps.existing.outputs.count == '0'
+        env:
+          CONTEXTS: ${{ steps.update.outputs.contexts }}
+        run: |
+          for context in ${CONTEXTS}; do
+            docker build -f "${context}/Dockerfile" .
+          done
+
+      - name: Create PR
+        if: steps.existing.outputs.count == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.update.outputs.version }}
+          CONTEXTS: ${{ steps.update.outputs.contexts }}
+          BASE: ${{ github.event.repository.default_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="chore/gosu-${VERSION}"
+          title="Bump gosu to ${VERSION}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git commit -am "${title}"
+          # A branch without PR is left over from a failed run: replace it, so that the PR
+          # holds exactly what was just built
+          if git ls-remote --exit-code origin "refs/heads/${branch}" > /dev/null; then
+            git push origin --delete "${branch}"
+          fi
+          git push origin "${branch}"
+
+          cat > "${RUNNER_TEMP}/body.md" <<BODY
+          Updates gosu to [${VERSION}](https://github.com/questdb/gosu/releases/tag/${VERSION}) in: ${CONTEXTS// /, }.
+
+          The fork publishes no signature: the pinned SHA-256 values were computed from the release assets and match the digests GitHub reports for them. This detects a corrupted download, not a compromised release: check the upstream release before merging.
+
+          The amd64 images were built in [this run](${RUN_URL}). arm64 was not built.
+          BODY
+
+          gh pr create --base "${BASE}" --head "${branch}" --title "${title}" --body-file "${RUNNER_TEMP}/body.md"

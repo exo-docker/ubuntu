@@ -27,7 +27,13 @@ ENTRYPOINT ["/usr/local/bin/tini", "--"]
 CMD ["/your/program", "-and", "-its", "arguments"]
 ```
 
-* **[Gosu](https://github.com/tianon/gosu) v1.12** – sudo/su replacement for containers
+* **[Gosu](https://github.com/tianon/gosu)** – sudo/su replacement for containers
+
+| Images                     | Gosu build                                                                                           | Verification    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- | --------------- |
+| `24.04`, `26.04`, `rolling` | [questdb/gosu](https://github.com/questdb/gosu) fork, rebuilt with recent Go releases to fix CVEs | Pinned SHA-256  |
+| `22.04`                    | [tianon/gosu](https://github.com/tianon/gosu) v1.19                                                  | GPG signature   |
+| `20.04`                    | [tianon/gosu](https://github.com/tianon/gosu) v1.12                                                  | GPG signature   |
 
 ```bash
 # Usage examples
@@ -69,11 +75,26 @@ docker run --rm -ti exoplatform/ubuntu htop
 ```bash
 # Get the sources
 git clone https://github.com/exo-docker/ubuntu.git
-cd ./24.04/
+cd ubuntu
 
-# Build the image
-docker build -t exoplatform/ubuntu .
+# Build an image, from the repository root
+docker build -t exoplatform/ubuntu -f 24.04/Dockerfile .
 ```
+
+## Repository layout
+
+* `<version>/Dockerfile`: one image per Ubuntu version
+* `common/`: files copied into every image
+* `.github/`: the build and gosu update workflows
+
+## Gosu updates
+
+The [Update gosu](./.github/workflows/update-gosu.yml) workflow runs every day, and on demand from the Actions tab. When [questdb/gosu](https://github.com/questdb/gosu/releases) has a newer release, it updates `GOSU_VERSION` and the pinned checksums, builds the updated `amd64` images and opens a pull request.
+
+* Check the upstream release before merging: the fork publishes no signature.
+* `arm64` images are not built by this workflow.
+* Closing a pull request skips that version.
+* `20.04` and `22.04` are updated by hand.
 
 ## Multi-platform builds
 
